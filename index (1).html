@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Aviator & Admin System</title>
+    <style>
+        /* --- CSS: DESIGN --- */
+        body { background-color: #121212; color: white; font-family: Arial, sans-serif; text-align: center; margin: 0; padding: 20px; user-select: none; }
+        
+        /* Screens Hide/Show */
+        #auth-screen, #admin-screen, #game-screen { display: none; }
+        
+        /* Auth Screen */
+        .auth-box { background-color: #1f1f1f; padding: 30px; border-radius: 10px; max-width: 300px; margin: 50px auto; border: 1px solid #333; }
+        .auth-box input { width: 90%; padding: 10px; margin: 10px 0; background-color: #2b2b36; border: 1px solid #555; color: white; border-radius: 5px; }
+        .auth-box button { width: 100%; padding: 12px; margin-top: 10px; background-color: #007bff; color: white; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; }
+        
+        /* Header */
+        .header { display: flex; justify-content: space-between; background-color: #1f1f1f; padding: 15px 20px; border-radius: 10px; margin-bottom: 20px; align-items: center; }
+        .user-info { text-align: left; }
+        .user-id { font-size: 12px; color: #aaa; margin-top: 5px; }
+        
+        /* Game Area */
+        #game-container { background-color: #1c1c24; width: 100%; max-width: 400px; height: 250px; margin: 0 auto; border-radius: 10px; position: relative; border: 2px solid #333; overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        #multiplier { font-size: 60px; font-weight: bold; color: white; z-index: 10; margin-bottom: 0px;}
+        #live-win { font-size: 22px; color: #28a745; font-weight: bold; z-index: 10; display: none; margin-top: 10px; }
+        #waiting-text { position: absolute; top: 20px; font-size: 20px; color: #ffc107; font-weight: bold; z-index: 10; }
+        
+        /* Plane & Blast */
+        #plane { position: absolute; font-size: 40px; left: 0%; bottom: 0%; display: none; z-index: 5; animation: tremble 0.1s infinite; }
+        #blast { position: absolute; font-size: 50px; display: none; z-index: 5; }
+        @keyframes tremble {
+            0% { transform: translate(0, 0) rotate(15deg); }
+            25% { transform: translate(1px, 1px) rotate(15deg); }
+            50% { transform: translate(0, 2px) rotate(15deg); }
+            75% { transform: translate(-1px, 1px) rotate(15deg); }
+            100% { transform: translate(0, 0) rotate(15deg); }
+        }
+
+        /* Controls */
+        .controls { margin-top: 20px; background-color: #1f1f1f; padding: 20px; border-radius: 10px; display: inline-block; }
+        .controls input { padding: 12px; font-size: 16px; border-radius: 5px; border: 1px solid #555; background-color: #2b2b36; color: white; width: 120px; margin-right: 10px; text-align: center; }
+        .controls button { background-color: #28a745; color: white; border: none; padding: 12px 20px; font-size: 16px; font-weight: bold; border-radius: 5px; cursor: pointer; transition: 0.2s; }
+        .controls button:disabled { cursor: not-allowed; opacity: 0.7; }
+        
+        /* Admin Panel */
+        #admin-screen { text-align: left; max-width: 400px; margin: 0 auto; }
+        .admin-user-card { background-color: #1f1f1f; padding: 15px; border-radius: 5px; margin-bottom: 10px; border: 1px solid #444; }
+        .admin-user-card span { display: block; margin-bottom: 5px; }
+        .admin-btn { background-color: #ffc107; color: black; padding: 5px 10px; border: none; border-radius: 3px; cursor: pointer; font-weight: bold;}
+    </style>
+</head>
+<body>
+
+    <div id="auth-screen" style="display: block;">
+        <div class="auth-box">
+            <h2>Aviator Login</h2>
+            <input type="text" id="authPhone" placeholder="Mobile Number" required>
+            <input type="password" id="authPass" placeholder="Password" required>
+            <button onclick="loginUser()" style="background-color: #28a745;">Login</button>
+            <button onclick="registerUser()" style="background-color: #007bff;">New Register</button>
+        </div>
+    </div>
+
+    <div id="admin-screen">
+        <h2 style="color: #ffc107;">⚙️ Admin Dashboard</h2>
+        <button onclick="logout()" style="background-color: #dc3545; padding: 5px 10px; border:none; color:white; border-radius: 5px; margin-bottom: 20px;">Logout</button>
+        
+        <div style="background-color: #1f1f1f; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+            <h3 style="margin-top:0;">Set Crash Point</h3>
+            <input type="number" id="adminCrashInput" placeholder="e.g. 2.50" style="padding: 10px; width:100px;">
+            <button class="admin-btn" onclick="setAdminCrash()">Set Control</button>
+            <p style="font-size: 12px; color:#aaa;">(0 = Random Crash)</p>
+        </div>
+
+        <h3>Registered Users:</h3>
+        <div id="adminUserList"></div>
+    </div>
+
+    <div id="game-screen">
+        <div class="header">
+            <div class="user-info">
+                <div style="font-size: 18px; font-weight:bold;">✈️ Pro Game</div>
+                <div class="user-id" id="displayUserPhone">Phone: Loading...</div>
+                <div class="user-id" id="displayUserId">ID: Loading...</div>
+            </div>
+            <div style="color: #28a745; font-weight: bold; display: flex; flex-direction: column; align-items: flex-end;">
+                <span>₹<span id="balance">0.00</span></span>
+                <button id="addFundsBtn" style="margin-top: 5px; padding: 3px 10px; background-color: #007bff; color:white; border:none; border-radius:3px;">+ ADD COIN</button>
+                <button onclick="logout()" style="margin-top: 5px; padding: 3px 10px; background-color: #dc3545; color:white; border:none; border-radius:3px; font-size:10px;">LOGOUT</button>
+            </div>
+        </div>
+
+        <div id="game-container">
+            <div id="waiting-text">Wait for next round...</div>
+            <div id="multiplier">1.00x</div>
+            <div id="live-win">💰 ₹0.00</div>
+            <div id="plane">✈️</div>
+            <div id="blast">💥</div>
+        </div>
+
+        <div class="controls">
+            <input type="number" id="betAmount" placeholder="Amount" value="10">
+            <button id="betButton">BET</button>
+        </div>
+    </div>
+
+    <div id="paymentPopup" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.95); z-index: 1000; justify-content: center; align-items: center; flex-direction: column;">
+        <div style="background-color: #1f1f1f; padding: 30px; border-radius: 10px; text-align: center; max-width: 300px;">
+            <h2 style="margin-top: 0; color: white;">Scan to Pay</h2>
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=upi://pay?pa=sudhanshu8810@ptaxis#ffffff" alt="QR Code" style="margin: 15px 0; border: 5px solid white; border-radius: 5px; width: 180px; height: 180px; background-color: white;">
+            <p style="color: #aaa; font-size: 14px; margin-bottom: 20px;">Pay via UPI/PhonePe. Mention your ID <b style="color:white" id="popupId"></b> in remarks.</p>
+            <button id="verifyPaymentBtn" style="background-color: #007bff; width: 100%; margin-bottom: 15px; padding: 15px; border:none; color:white; border-radius:5px; font-weight:bold;">I have Paid</button>
+            <button id="closePopupBtn" style="background-color: #dc3545; width: 100%; padding: 10px; border:none; color:white; border-radius:5px; font-weight:bold;">Cancel</button>
+        </div>
+    </div>
+
+    <script>
+        // --- DATABASE SETUP ---
+        if (!localStorage.getItem('usersDB')) {
+            localStorage.setItem('usersDB', JSON.stringify([])); 
+        }
+        if (!localStorage.getItem('adminCrash')) {
+            localStorage.setItem('adminCrash', '0'); 
+        }
+
+        let currentUser = null; 
+
+        // --- AUTHENTICATION LOGIC ---
+        function registerUser() {
+            let phone = document.getElementById('authPhone').value;
+            let pass = document.getElementById('authPass').value;
+            if(phone.length < 5 || pass.length < 3) { alert("Please enter valid details!"); return; }
+            
+            let users = JSON.parse(localStorage.getItem('usersDB'));
+            let exists = users.find(u => u.phone === phone);
+            if(exists) { alert("Number already registered!"); return; }
+
+            let randomId = Math.floor(100000 + Math.random() * 900000);
+            let newUser = { phone: phone, pass: pass, id: randomId, balance: 0.00 };
+            users.push(newUser);
+            localStorage.setItem('usersDB', JSON.stringify(users));
+            alert("Registration Successful!");
+        }
+
+        function loginUser() {
+            let phone = document.getElementById('authPhone').value;
+            let pass = document.getElementById('authPass').value;
+            
+            // ADMIN LOGIN - Password yahan 923720 hai
+            if (phone === "0000000000" && pass === "923720") {
+                document.getElementById('auth-screen').style.display = 'none';
+                document.getElementById('admin-screen').style.display = 'block';
+                loadAdminPanel();
+                return;
+            }
+
+            let users = JSON.parse(localStorage.getItem('usersDB'));
+            let user = users.find(u => u.phone === phone && u.pass === pass);
+            
+            if(user) {
+                currentUser = user;
+                document.getElementById('auth-screen').style.display = 'none';
+                document.getElementById('game-screen').style.display = 'block';
+                
+                document.getElementById('displayUserPhone').innerText = "Ph: " + user.phone;
+                document.getElementById('displayUserId').innerText = "ID: " + user.id;
+                document.getElementById('popupId').innerText = user.id;
+                updateBalanceDisplay();
+                
+                if(!gameInterval && !waitInterval) startWaiting(); 
+            } else {
+                alert("Wrong Number or Password!");
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            clearInterval(gameInterval);
+            clearInterval(waitInterval);
+            gameInterval = null; waitInterval = null;
+            document.getElementById('game-screen').style.display = 'none';
+            document.getElementById('admin-screen').style.display = 'none';
+            document.getElementById('auth-screen').style.display = 'block';
+            document.getElementById('authPhone').value = "";
+            document.getElementById('authPass').value = "";
+        }
+
+        function updateBalanceDisplay() {
+            document.getElementById('balance').innerText = currentUser.balance.toFixed(2);
+        }
+
+        function saveUserData() {
+            let users = JSON.parse(localStorage.getItem('usersDB'));
+            let index = users.findIndex(u => u.phone === currentUser.phone);
+            users[index] = currentUser;
+            localStorage.setItem('usersDB', JSON.stringify(users));
+        }
+
+        // --- ADMIN PANEL LOGIC ---
+        function loadAdminPanel() {
+            let users = JSON.parse(localStorage.getItem('usersDB'));
+            let listHTML = "";
+            users.forEach(u => {
+                listHTML += `
+                <div class="admin-user-card">
+                    <span style="color:#28a745; font-weight:bold;">ID: ${u.id}</span>
+                    <span>Phone: ${u.phone}</span>
+                    <span>Balance: ₹${u.balance.toFixed(2)}</span>
+                    <button class="admin-btn" onclick="adminAddCoin('${u.phone}')">+ Add Coins</button>
+                </div>`;
+            });
+            if(users.length === 0) listHTML = "<p>No registered users yet.</p>";
+            document.getElementById('adminUserList').innerHTML = listHTML;
+        }
+
+        function adminAddCoin(userPhone) {
+            let amount = prompt("Enter amount to add:");
+            if(amount && !isNaN(amount)) {
+                let users = JSON.parse(localStorage.getItem('usersDB'));
+                let user = users.find(u => u.phone === userPhone);
+                user.balance += parseFloat(amount);
+                localStorage.setItem('usersDB', JSON.stringify(users));
+                alert("₹" + amount + " added successfully!");
+                loadAdminPanel();
+            }
+        }
+
+        function setAdminCrash() {
+            let val = document.getElementById('adminCrashInput').value;
+            if(val && !isNaN(val)) {
+                localStorage.setItem('adminCrash', val);
+                alert("Crash point set to " + val + "x");
+            }
+        }
+
+        // --- GAME LOGIC ---
+        let currentMultiplier = 1.00;
+        let gameInterval; let waitInterval;
+        let gameState = 'WAITING'; 
+        let hasBet = false; let cashedOut = false; let betValue = 0; let crashPoint = 0;
+        let planeX = 0; let planeY = 0;
+
+        const multiplierDisplay = document.getElementById('multiplier');
+        const liveWinDisplay = document.getElementById('live-win');
+        const waitingText = document.getElementById('waiting-text');
+        const plane = document.getElementById('plane');
+        const blast = document.getElementById('blast');
+        const betButton = document.getElementById('betButton');
+        const betInput = document.getElementById('betAmount');
+
+        function startWaiting() {
+            gameState = 'WAITING';
+            multiplierDisplay.innerText = "1.00x";
+            multiplierDisplay.style.color = "white";
+            liveWinDisplay.style.display = 'none'; 
+            plane.style.display = 'none';
+            blast.style.display = 'none';
+            waitingText.style.display = 'block';
+            hasBet = false; cashedOut = false;
+
+            betButton.innerText = "BET";
+            betButton.style.backgroundColor = "#28a745";
+            betButton.disabled = false;
+
+            let timeLeft = 50; 
+            waitInterval = setInterval(() => {
+                waitingText.innerText = "Next round in " + (timeLeft / 10).toFixed(1) + "s";
+                timeLeft--;
+                if (timeLeft < 0) {
+                    clearInterval(waitInterval);
+                    waitingText.style.display = 'none';
+                    startFlying();
+                }
+            }, 100);
+        }
+
+        function startFlying() {
+            gameState = 'FLYING';
+            plane.style.display = 'block';
+            planeX = 5; planeY = -5; 
+            plane.style.left = planeX + "%"; plane.style.bottom = planeY + "%";
+
+            currentMultiplier = 1.00;
+            multiplierDisplay.style.color = "#28a745";
+
+            if (hasBet) {
+                betButton.innerText = "CASH OUT";
+                betButton.style.backgroundColor = "#ffc107";
+                betButton.disabled = false;
+                liveWinDisplay.style.display = 'block'; 
+            } else {
+                betButton.innerText = "WAITING FOR NEXT...";
+                betButton.style.backgroundColor = "#6c757d";
+                betButton.disabled = true;
+            }
+
+            let forcedCrash = parseFloat(localStorage.getItem('adminCrash'));
+            if (forcedCrash > 0) {
+                crashPoint = forcedCrash;
+                localStorage.setItem('adminCrash', '0'); 
+            } else {
+                crashPoint = (Math.random() * 4 + 1.1).toFixed(2);
+            }
+
+            gameInterval = setInterval(() => {
+                currentMultiplier += 0.01;
+                multiplierDisplay.innerText = currentMultiplier.toFixed(2) + "x";
+                
+                if (hasBet && !cashedOut) {
+                    liveWinDisplay.innerText = "💰 ₹" + (betValue * currentMultiplier).toFixed(2);
+                }
+
+                if(planeX < 80) planeX += 0.2; 
+                if(planeY < 80) planeY += 0.15; 
+                plane.style.left = planeX + "%"; plane.style.bottom = planeY + "%";
+                
+                if (currentMultiplier >= crashPoint) crashGame();
+            }, 50); 
+        }
+
+        function crashGame() {
+            clearInterval(gameInterval);
+            gameState = 'CRASHED';
+            multiplierDisplay.style.color = '#e50b4f'; 
+            multiplierDisplay.innerText = "CRASHED @ " + currentMultiplier.toFixed(2) + "x";
+            
+            plane.style.display = 'none';
+            blast.style.left = planeX + "%"; blast.style.bottom = planeY + "%";
+            blast.style.display = 'block';
+
+            if (hasBet && !cashedOut) {
+                betButton.innerText = "YOU LOST";
+                betButton.style.backgroundColor = "#dc3545"; 
+                betButton.disabled = true;
+                liveWinDisplay.style.color = "#dc3545"; 
+            }
+
+            setTimeout(() => { 
+                liveWinDisplay.style.color = "#28a745"; 
+                startWaiting(); 
+            }, 3000);
+        }
+
+        betButton.addEventListener('click', function() {
+            if (gameState === 'WAITING' && !hasBet) {
+                betValue = parseFloat(betInput.value);
+                if (betValue > currentUser.balance || betValue <= 0 || isNaN(betValue)) {
+                    alert("Not enough balance! Add funds."); return;
+                }
+                currentUser.balance -= betValue;
+                saveUserData();
+                updateBalanceDisplay();
+                hasBet = true;
+                
+                betButton.innerText = "BET PLACED";
+                betButton.style.backgroundColor = "#ffc107";
+                betButton.disabled = true; 
+            } 
+            else if (gameState === 'FLYING' && hasBet && !cashedOut) {
+                let winAmount = betValue * currentMultiplier;
+                currentUser.balance += winAmount;
+                saveUserData();
+                updateBalanceDisplay();
+                cashedOut = true;
+                
+                liveWinDisplay.innerText = "✅ WON ₹" + winAmount.toFixed(2);
+                betButton.innerText = "CASHED OUT!";
+                betButton.style.backgroundColor = "#6c757d";
+                betButton.disabled = true;
+            }
+        });
+
+        let paymentTimer;
+        const paymentPopup = document.getElementById('paymentPopup');
+        const verifyPaymentBtn = document.getElementById('verifyPaymentBtn');
+
+        document.getElementById('addFundsBtn').addEventListener('click', () => {
+            paymentPopup.style.display = 'flex'; clearInterval(paymentTimer);
+            verifyPaymentBtn.innerText = "I have Paid"; verifyPaymentBtn.style.backgroundColor = "#007bff"; verifyPaymentBtn.disabled = false;
+        });
+
+        document.getElementById('closePopupBtn').addEventListener('click', () => {
+            paymentPopup.style.display = 'none';
+        });
+
+        verifyPaymentBtn.addEventListener('click', () => {
+            verifyPaymentBtn.disabled = true; verifyPaymentBtn.style.backgroundColor = "#ffc107"; 
+            let timeLeft = 300; 
+            paymentTimer = setInterval(() => {
+                let min = Math.floor(timeLeft / 60); let sec = timeLeft % 60;
+                if(sec < 10) sec = "0" + sec; if(min < 10) min = "0" + min;
+                verifyPaymentBtn.innerText = "Processing... " + min + ":" + sec;
+                if (timeLeft <= 0) { clearInterval(paymentTimer); verifyPaymentBtn.innerText = "Timeout"; verifyPaymentBtn.style.backgroundColor = "#dc3545"; }
+                timeLeft--;
+            }, 1000);
+        });
+    </script>
+</body>
+</html>
